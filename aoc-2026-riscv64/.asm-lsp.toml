@@ -1,9 +1,7 @@
 [default_config]
-version = "0.1"
 assembler = "gas"
 instruction_set = "riscv"
 
 [opts]
-compiler = "riscv64-linux-gnu-as"
-diagnostics = true
-default_diagnostics = true
+diagnostics = false
+default_diagnostics = false

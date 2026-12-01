@@ -12,7 +12,7 @@ _start:
     li    s0, 0                       # total
     li    s1, 0                       # current number
     li    t2, 10
-loop:
+loop: 
     bgeu  a0, t3, done
     lbu   t0, 0(a0)
     addi  a0, a0, 1
@@ -30,3 +30,12 @@ done:
     call  print_u64
     li    a0, 0
     call  exit
+
+# t4 = data_map_counter
+# t5 = address of highest value
+# t6 = highest value
+    .bss
+    .balign 8
+data_map: .skip 4096 # 4 KiB of zeroed, writable memory
+# store 8 bytes per encounter
+# first 4 bytes = ID, next 4 bytes = counter
