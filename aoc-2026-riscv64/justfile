@@ -1,8 +1,8 @@
 # RISC-V 64 Advent of Code — run `just` to list recipes
 
 cross := env("CROSS", "riscv64-linux-gnu-")
-qemu  := env("QEMU", "qemu-riscv64")
-gdb   := env("GDB", "gdb-multiarch")
+qemu := env("QEMU", "qemu-riscv64")
+gdb := env("GDB", "gdb-multiarch")
 
 default:
     @just --list
@@ -10,33 +10,37 @@ default:
 # assemble + link a day (e.g. `just build 01`)
 build day:
     @mkdir -p build
-    {{cross}}as -march=rv64gc -g -o build/io.o lib/io.s
-    {{cross}}as -march=rv64gc -g -o build/day{{day}}.o src/day{{day}}.s
-    {{cross}}ld -static -o build/day{{day}} build/day{{day}}.o build/io.o
+    {{ cross }}as -march=rv64gc -g -o build/io.o lib/io.s
+    if [ -e src/day{{ day }}.S ]; then \
+        cpp src/day{{ day }}.S | {{ cross }}as -march=rv64gc -g -o build/day{{ day }}.o -; \
+    else \
+        {{ cross }}as -march=rv64gc -g -o build/day{{ day }}.o src/day{{ day }}.s; \
+    fi
+    {{ cross }}ld -static -o build/day{{ day }} build/day{{ day }}.o build/io.o
 
 # create src/dayXX.s from the template
 new day:
-    @test ! -e src/day{{day}}.s || (echo "src/day{{day}}.s exists" && false)
-    sed 's/Day XX/Day {{day}}/' src/template.s > src/day{{day}}.s
-    touch inputs/day{{day}}.txt inputs/day{{day}}.test.txt
+    @test ! -e src/day{{ day }}.s || (echo "src/day{{ day }}.s exists" && false)
+    sed 's/Day XX/Day {{ day }}/' src/template.s > src/day{{ day }}.s
+    touch inputs/day{{ day }}.txt inputs/day{{ day }}.test.txt
 
 # run on the real input
 run day: (build day)
-    {{qemu}} build/day{{day}} inputs/day{{day}}.txt
+    {{ qemu }} build/day{{ day }} inputs/day{{ day }}.txt
 
 # run on the example input
 test day: (build day)
-    {{qemu}} build/day{{day}} inputs/day{{day}}.test.txt
+    {{ qemu }} build/day{{ day }} inputs/day{{ day }}.test.txt
 
 # qemu waits for gdb on :1234, gdb attaches in this terminal
 debug day: (build day)
-    {{qemu}} -g 1234 build/day{{day}} inputs/day{{day}}.test.txt & \
-    {{gdb}} -q -ex "file build/day{{day}}" -ex "target remote :1234" \
+    {{ qemu }} -g 1234 build/day{{ day }} inputs/day{{ day }}.test.txt & \
+    {{ gdb }} -q -ex "file build/day{{ day }}" -ex "target remote :1234" \
         -ex "layout split" -ex "break _start" -ex "continue"
 
 # disassemble the binary
 dump day: (build day)
-    {{cross}}objdump -d build/day{{day}} | less
+    {{ cross }}objdump -d build/day{{ day }} | less
 
 clean:
     rm -rf build

@@ -84,3 +84,14 @@ exit:
 fail:
     li    a0, 1
     j     exit
+
+# print_str(a0 = ptr, a1 = len) — write bytes to stdout
+    .globl print_str
+print_str:
+    mv    a2, a1
+    mv    a1, a0
+    li    a0, 1
+    li    a7, SYS_write
+    ecall
+    ret
+
