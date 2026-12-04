@@ -1,6 +1,10 @@
 # Day 02 — copy with: make new DAY=XX
 # Example logic: sums every unsigned integer in the input.
 
+    .section .rodata
+waypoints: .ascii "roygbv"
+    .equ WAYPOINTS_LEN, . - waypoints
+
 
     .text
     .globl _start
@@ -16,7 +20,7 @@ _start:
 
     call read_instructions
     call execute_instructions
-    call done
+    j done
 
 read_instructions:
     ld    a0, 16(sp)                  # argv[1] = input path
@@ -74,7 +78,7 @@ add_distance:
 # s1 = waypoint_index
     la t0, waypoints
     mv t1, a0
-    li t3, 6 # size of waypoints
+    li t3, WAYPOINTS_LEN
 0:
     addi s0, s0, 1
     addi s1, s1, 1
@@ -94,8 +98,6 @@ done:
     call print_u64 # print total_distance part 1
     li    a0, 0
     call  exit
-
-waypoints: .ascii "roygbv"
 
   .bss
   .balign 8
