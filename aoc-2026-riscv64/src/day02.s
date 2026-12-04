@@ -18,36 +18,10 @@ _start:
 # s3 = instruction_index
     li s3, 0
 
-    call read_instructions
+    ld    a0, 16(sp)                  # argv[1] = input path
+    call  read_file                   # a0 = buf, a1 = len
     call execute_instructions
     j done
-
-read_instructions:
-    ld    a0, 16(sp)                  # argv[1] = input path
-    # store stack pointer
-    addi sp, sp, -16
-    sd ra, 0(sp)
-
-    call  read_file                   # a0 = buf, a1 = len
-    mv t0, a0
-    mv t1, a1 # length
-    li t2, 0 # index
-    la t6, instructions
-1:
-    add t3, t0, t2
-    lb t4, 0(t3)
-    bltu t4, s2, 2f # '\n' jump to end, label 2 forward
-    # t4 = next value
-    # store value
-    add t3, t6, t2
-    sb t4, 0(t3)
-    add t2, t2, 1
-    j 1b
-2:
-    # restore sp
-    ld ra, 0(sp)
-    addi sp, sp, 16
-    ret
 
 execute_instructions:
     # store stack pointer
@@ -57,7 +31,7 @@ execute_instructions:
     # code
 1:
     # reload t values, as we called fn
-    la t0, instructions
+    la t0, input_buf
     add t0, t0, s3
     lb t1, 0(t0)
     bltu t1, s2, 2f # \n jump to end
