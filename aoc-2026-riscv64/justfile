@@ -32,11 +32,18 @@ run day: (build day)
 test day: (build day)
     {{ qemu }} build/day{{ day }} inputs/day{{ day }}.test.txt
 
-# qemu waits for gdb on :1234, gdb attaches in this terminal
+# qemu waits for gdb on :1234; program output goes to build/debug.out
 debug day: (build day)
-    {{ qemu }} -g 1234 build/day{{ day }} inputs/day{{ day }}.test.txt & \
+    -pkill -f "^{{ qemu }} -g 1234"
+    : > build/debug.out
+    {{ qemu }} -g 1234 build/day{{ day }} inputs/day{{ day }}.test.txt > build/debug.out 2>&1 & \
+    sleep 0.5; \
     {{ gdb }} -q -ex "file build/day{{ day }}" -ex "target remote :1234" \
-        -ex "layout split" -ex "break _start" -ex "continue"
+       -ex "tui new-layout full regs 1 src 2 asm 1 cmd 1" -ex "layout full" 
+
+# follow the program output of a running `just debug` (use a second terminal)
+debug-out:
+    tail -f build/debug.out# disassemble the binary
 
 # disassemble the binary
 dump day: (build day)

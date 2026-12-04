@@ -138,22 +138,95 @@ third_check:
 no_improvement:
     j loop_find_best
 
+part_2:
+    # store stack pointer
+    addi sp, sp, -16
+    sd ra, 0(sp)
 
-done:
+    DBG "part2"
+    li t3, 0 # index
+    la t6, best_3_inputs
+loop_find_least:
+    bgeu t3, input_count, part_2_end
+    # load value
+    slli addr_for_id, t3, 2 # 4-bytes per value
+    la t0, inputs # current address
+    add addr_for_id, addr_for_id, t0
+
+    # index++
+    addi t3, t3, 1
+
+    lh t4, 2(addr_for_id) # load the counter
+lowest_check:
+    lh t5, 2(t6) # best counter
+    bltu t5, t4, second_lowest_check
+# move 2 -> 3
+    lw t2, 4(t6)
+    sw t2, 8(t6)
+# move 1 -> 2
+    lw t2, 0(t6)
+    sw t2, 4(t6)
+# new 1
+    lw t2, 0(addr_for_id)
+    sw t2, 0(t6)
+    j loop_find_least
+
+second_lowest_check:
+    lh t5, 6(t6) # 2nd best
+    bltu t5, t4, second_third_check # move 2 -> 3
+    lw t2, 4(t6)
+    sw t2, 8(t6)
+# new 2
+    lw t2, 0(addr_for_id)
+    sw t2, 4(t6)
+    mv a0, t4
+    call print_u64
+    j loop_find_least
+
+second_third_check:
+    lh t5, 10(t6) # 2nd best
+    bltu t5, t4, least_no_improvement
+# new 3
+    lw t2, 0(addr_for_id)
+    sw t2, 8(t6)
+    mv a0, t4
+    call print_u64
+
+least_no_improvement:
+    j loop_find_least
+part_2_end:
+    call print_3_best
+
+    # restore stack pointer
+    ld ra, 0(sp)
+    addi sp, sp, 16
+    ret
+
+print_3_best:
+    # store stack pointer
+    addi sp, sp, -16
+    sd ra, 0(sp)
+
     la t0, best_3_inputs
-    lh s1, 0(t0)
-    lh s2, 4(t0)
-    lh s3, 8(t0)
-    mv a0, s1
-    call  print_u64
-    mv a0, s2
-    call  print_u64
-    mv a0, s3
-    call  print_u64
-    mul t0, s1, s2
-    mul t0, t0, s3
+    lh t1, 0(t0)
+    lh t2, 4(t0)
+    lh t3, 8(t0)
+    mv a0, t1
+    mul t0, t1, t2
+    mul t0, t0, t3
     mv a0, t0
     call  print_u64
+
+    # restore stack pointer
+    ld ra, 0(sp)
+    addi sp, sp, 16
+    ret
+
+
+done:
+DBG "done"
+    call print_3_best
+    call part_2
   li    a0, 0
   call  exit
 
