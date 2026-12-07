@@ -39,7 +39,12 @@ debug day: (build day)
     {{ qemu }} -g 1234 build/day{{ day }} inputs/day{{ day }}.test.txt > build/debug.out 2>&1 & \
     sleep 0.5; \
     {{ gdb }} -q -ex "file build/day{{ day }}" -ex "target remote :1234" \
-       -ex "tui new-layout full regs 1 src 2 asm 1 cmd 1" -ex "layout full" 
+    -ex "tui new-layout full {-horizontal src 5 asm 3 regs 3} 3 status 0 cmd 1" -ex "layout full"
+
+qemu day: (build day)
+    -pkill -f "^{{ qemu }} -g 1234"
+    : > build/debug.out
+    {{ qemu }} -g 1234 build/day{{ day }} inputs/day{{ day }}.test.txt > build/debug.out 2>&1
 
 # follow the program output of a running `just debug` (use a second terminal)
 debug-out:
