@@ -4,6 +4,10 @@
     .text
     .globl _start
 _start:
+    .option push
+    .option norelax          # otherwise ld "relaxes" this la into gp+offset too!
+        la gp, __global_pointer$
+    .option pop
     # sp -> argc, argv[0], argv[1]
     ld    a0, 16(sp)                  # argv[1] = input path
     call  read_file                   # a0 = buf, a1 = len
