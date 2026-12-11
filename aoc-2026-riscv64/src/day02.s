@@ -83,7 +83,7 @@ part_2:
     sd s4, 8(sp)
     li s4, 0 # waypoint_index
     sd s3, 16(sp)
-    li s3, 0 # reset index
+    li s3, 0 # reset index, also total counter
     sd s2, 24(sp)
     la s2, input_buf
 
@@ -108,16 +108,12 @@ part_2:
     j 1b
 
 2:
-    li a0, 0
+    # brute force it
+    mv a0, s3
     li a1, 0
     li a2, 0
-    # call search_longest_route
-    # call print_u64
-
-    # print total
-
-    # brute force it
-    call brute_force
+    li a3, 0
+    call search_all_routes
     call print_u64
 
     # restore sp
@@ -129,103 +125,10 @@ part_2:
     ret
 
 
-# searches next waypoint index that has remaining count
-# a0 = current index
-# returns -1 if none was found
-find_next_waypoint_index:
-    la t0, ic
-    li t5, -1 # return value
-    li t3, 6 # index
-    li t4, WAYPOINTS_LEN
-1:
-    add t2, a0, t3
-    bltu t2, t4, 3f
-    sub t2, t2, t4 # t2 is waypoint index here
-3:
-    slli t1, t2, 1
-    add t6, t0, t1
-    lh t1, 0(t6) # load counter
-    beqz t1, 2f
-    mv t5, t2 # set next waypoint
-    j 4f
-2:
-    # index--
-    addi t3, t3, -1
-    bgtz t3, 1b
-
-4:
-    bltu t5, t4, 5f
-    bltz t5, 5f
-    sub t5, t5, t4
-5:
-    mv a0, t5
-    ret
-
-# a0 = waypoint index 1
-# a1 = waypoint index 2
-# returns distance
-get_waypoint_distance:
-    sub t0, a0, a1
-    bgtz t0, 1f
-    li t1, WAYPOINTS_LEN
-    add t0, t0, t1 # add length if < 0
-1:
-    mv a0, t0
-    ret
-
-# returns value index where we can reset on, -1 if there is none
-# a0 = value index
-find_reset_index:
-    li t0, WAYPOINTS_LEN
-    mv t1, a0 # index
-    li t2, -1 # output
-    beqz a0, 2f # start cannot reset
-    la t3, waypoint_completed
-1:
-    add t4, t1, t3
-    lb t4, 0(t4)
-    bgeu t4, t0, 3f
-    mv t2, t1 # incomplete value index
-    j 2f
-3:
-    addi t1, t1, -1
-    bgtz t1, 1b
-
-2:
-    mv a0, t2
-    ret
-
-# a0 = index
-# a1 = score
-try_store_best:
-    la t0, best_scores
-    slli t2, a0, 1
-    add t0, t0, t2
-    lh t1, 0(t0)
-    bltu a1, t1, 1f
-    sh a1, 0(t0)
-1:
-    ret
-# a0 = index
-print_best:
-    # store stack pointer
-    addi sp, sp, -16
-    sd ra, 0(sp)
-
-    la t0, best_scores
-    slli t2, a0, 1
-    add t0, t0, t2
-    lh a0, 0(t0)
-    call print_u64
-
-    # restore sp
-    ld ra, 0(sp)
-    addi sp, sp, 16
-    ret
 
 # a0 = waypoint index, instruction_counter
 # a1 = value
-addi_waypoint_index:
+addi_ic:
     la t0, ic
     slli t1, a0, 1
     add t1, t1, t0
@@ -233,138 +136,131 @@ addi_waypoint_index:
     add t0, t0, a1
     sb t0, 0(t1)
     ret
-
-# a0 = value index
-# a1 = value
-addi_waypoint_completed:
-    la t0, waypoint_completed
-    add t1, a0, t0
-    lb t0, 0(t1)
-    add t0, t0, a1
-    sb t0, 0(t1)
+# a0 = waypoint index
+# returns waypoint instruction_counter
+get_waypoint_ic_count:
+    la t0, ic
+    slli t1, a0, 1
+    add t0, t0, t1
+    lh a1, 0(t0)
+    mv a0, a1
     ret
 
-# a0 = value index
-# a1 = value
-li_waypoint_completed:
-    la t0, waypoint_completed
-    add t1, a0, t0
-    sb a1, 0(t1)
+# a0 = instruction index
+# a1 = current length
+# returns 1 if it can continue, 0 if it the path is not good
+# good path: current length >= (best length / 2)
+check_length:
+    la t0, best_scores
+    slli t2, a0, 1
+    add t0, t0, t2 # t0 = address best score
+    lh t1, 0(t0) # t1 = best score
+    bltu t1, a1, 2f # new best store -> 2
+    bge a1, t1, 21f # must be atleast equal
+11:
+    li a0, 0
+    ret
+2:
+    sh a1, 0(t0)
+21:
+    li a0, 1
     ret
 
-# a0 = value index
-# a1 = waypoint index
-set_waypoint_value:
-    la t0, waypoint_values
-    add t0, t0, a0
-    sb a1, 0(t0)
-    ret
 
-# a0 = value index
-restore_ic:
+# iterate over all instruction indices, 0 -> total counter
+# i = 0; i < waypoint_len; i++
+# waypoint_index = previous_wp_index + waypoint_len - i;
+# waypoint_index = waypoint_index >= waypoint_len ? waypoint_index - waypoint_len : waypoint_index
+# skip if current_length < best_length[instruction_index]
+# current_length += distance previous waypoint & current
+#
+# a0 = total counter
+# a1 = current path length
+# a2 = instruction_index
+# a3 = previous_wp_index
+# returns longest route
+search_all_routes:
+    bltu a2, a0, 0f # is end instruction?
+    mv a0, a1 # return current length
+    ret
+0:
     # store stack pointer
-    addi sp, sp, -16
+    addi sp, sp, -80
     sd ra, 0(sp)
-    la t0, waypoint_values
-    add t0, t0, a0
-    lb t1, 0(t0)
-    li t2, -1
-    sb t2, 0(t0) # set to -1
-    mv a0, t1
-    li a1, 1
-    call addi_waypoint_index
-    # restore sp
-    ld ra, 0(sp)
-    addi sp, sp, 16
-    ret
-
-# TODO: get prev value
-
-
-# TODO: add can improve fn, check if current score is better than half of best
-
-brute_force:
-    # store stack pointer
-    addi sp, sp, -64
-    sd ra, 0(sp)
-    sd s1, 8(sp) # current score
-    li s1, 0
-    sd s2, 16(sp) # current waypoint index
-    li s2, 0
-    sd s3, 24(sp) # next waypoint index
-    li s3, 0
-    sd s4, 32(sp) # value index
+    sd s1, 8(sp) # instruction index
+    mv s1, a2
+    sd s2, 16(sp) # total instructions
+    mv s2, a0
+    sd s3, 24(sp) # current path length
+    mv s3, a1
+    sd s4, 32(sp) # loop index
     li s4, 0
-    sd s5, 40(sp) # current distance
-    li s5, 0
-    sd s6, 48(sp) # target reset value index
+    sd s5, 40(sp) # previous_wp_index
+    mv s5, a3
+    sd s6, 48(sp) # current_wp_index
     li s6, 0
+    sd s7, 56(sp) # best length
+    li s7, 0
+    sd s8, 64(sp) # new current length
+    li s8, 0
 
 1:
-    mv a0, s2
-    call find_next_waypoint_index
-    mv s3, a0
-    li t0, -1
-    bne t0, s3, 2f # no more waypoints, reset mode
-    addi s4, s4, -1 # index is one too far
-    mv a0, s4
-    call print_best
-    mv a0, s4
-    call find_reset_index
-    li t0, -1
-    beq t0, a0, 3f # END
-    mv s6, a0
-11: # back to next
-    mv a0, s4
-    call restore_ic
-# FIXME: way point completed is fckd
-# we must store if there were any options left there?
-    # restore the counter value
-    beq s6, s4, 1b
-    mv a0, s4
-    li a1, 0
-    # reset completed value when returning backwards
-    call li_waypoint_completed
-    addi s4, s4, -1
-    bne s4, s6, 11b
-    j 1b
-    # reset complete
-
+    # get current_wp_index
+    sub s6, s5, s4 # - i
+    bgez s6, 2f
+    addi s6, s6, WAYPOINTS_LEN # current_wp_index
 2:
-    mv a0, s3
-    mv a1, s2
-    call get_waypoint_distance
-    mv s5, a0 # current distance
-    add s1, s1, s5 # total distance
-    mv a1, s1
-    mv a0, s4
-    call try_store_best
-    mv a0, s4
-    mv a1, s3
-    call set_waypoint_value
-    mv a0, s3
+    # get ic counter
+    mv a0, s6
+    call get_waypoint_ic_count
+    # if ic counter = 0, continue
+    beqz a0, 21f
+
+    # calculate distance
+    li t0, WAYPOINTS_LEN
+    sub t1, t0, s4 # t1 = total - index
+    add s8, t1, s3 # current total length
+
+    mv a0, s1
+    mv a1, s8
+    call check_length
+    beqz a0, 21f # 0 is continue
+
+    mv a0, s6
     li a1, -1
-    call addi_waypoint_index
-    mv a0, s4
+    call addi_ic # ic--
+
+    mv a0, s2
+    mv a1, s8
+    addi a2, s1, 1
+    mv a3, s6
+    call search_all_routes
+
+    # store better route
+    bltu a0, s7, 20f
+    mv s7, a0
+
+20:
+    mv a0, s6
     li a1, 1
-    call addi_waypoint_completed
-
-    addi s4, s4, 1 # value index++
-    mv s2, s3 # store value from find_next_waypoint_index
-    j 1b
-
-
-3:
+    call addi_ic # ic++
+21:
+    addi s4, s4, 1
+    li t1, WAYPOINTS_LEN
+    bltu s4, t1, 1b # end of loop
+4:
+    mv a0, s7
     # restore sp
     ld ra, 0(sp)
-    lh s1, 8(sp)
-    lh s2, 16(sp)
-    lh s3, 24(sp)
-    lh s4, 32(sp)
-    lh s5, 40(sp)
-    lh s6, 48(sp)
-    addi sp, sp, 64
-    mv a0, s1
+    ld s1, 8(sp)
+    ld s2, 16(sp)
+    ld s3, 24(sp)
+    ld s4, 32(sp)
+    ld s5, 40(sp)
+    ld s6, 48(sp)
+    ld s7, 56(sp)
+    ld s8, 64(sp)
+    addi sp, sp, 80
     ret
 
 
@@ -384,110 +280,6 @@ get_waypoint_index:
     mv a0, t1
     ret
 
-# a0 = current route length
-# a1 = current waypoint index
-# a2 = depth
-# returns longest route
-search_longest_route:
-    # store stack pointer
-    addi sp, sp, -64
-    sd ra, 0(sp)
-    sd s1, 8(sp)
-    mv s1, a2 # s1 = current depth
-    sd s2, 16(sp)
-    mv s2, a0 # s2 = current length
-    sd s3, 24(sp)
-    mv s3, a1 # s3 = current waypoint index
-    sd s4, 32(sp)
-    li s4, 0 # s4 = current count
-    sd s5, 40(sp)
-    la t0, ic
-    slli s5, s3, 1
-    add s5, s5, t0 # instruction_counter address
-    sd s6, 48(sp)
-    mv s6, s3 # iterate index, start on current index
-    sd s7, 56(sp)
-    li s7, 0
-
-    beqz s1, 1f # skip first usage
-    # add count_self_jump to current distance
-    lh s4, 0(s5)
-    mv a0, s4
-    call count_self_jump
-    add s2, s2, a0
-    li t1, 0
-    sh t1, 0(s5) # empty current length to prevent reusing in recursion
-    mv s7, s2
-
-    # iterate all options, where count > 0, restore count state afterwards
-1: # start of loop
-    addi s6, s6, 1
-    li t0, WAYPOINTS_LEN
-    bltu s6, t0, 2f
-    li s6, 0 # >= 6, reset to 0
-2:
-    beq s6, s3, 3f # back to original, break
-    la t0, ic
-    slli t1, s6, 1
-    add t0, t0, t1
-    lh t1, 0(t0) # load counter for index
-    beqz t1, 1b # skip if 0
-    sub t0, s6, s3
-    bgez t0, 4f
-    li t1, WAYPOINTS_LEN
-    add t0, t0, t1 # add length if < 0
-4:
-    mv t2, s2
-    add t2, t2, t0
-    mv a0, t2
-    mv a1, s6
-    addi a2, s1, 1
-    call search_longest_route
-    bltu a0, s7, 1b
-    mv s7, a0 # override when higher
-    # call print_u64
-    # mv a0, s1
-    # call print_u64
-    j 1b
-
-3: # break out loop
-
-    # restore current index length
-    sh s4, 0(s5)
-
-    # restore sp
-    ld ra, 0(sp)
-    ld s1, 8(sp)
-    ld s2, 16(sp)
-    ld s3, 24(sp)
-    ld s4, 32(sp)
-    ld s5, 40(sp)
-    ld s6, 48(sp)
-    mv a0, s7 # return
-    ld s7, 56(sp)
-    addi sp, sp, 64
-    ret
-
-# the longest route is jumping to yourself
-# calculate the distance for that
-# receives the ic counter directly
-count_self_jump:
-    li t1, 0 # no self jumps = 0 length
-    li t2, 2
-    bltu a0, t2, 1f # < 2, return
-    addi t3, a0, -1
-    li t2, WAYPOINTS_LEN
-    mul t1, t3, t2
-
-1:
-    mv a0, t1
-    ret
-
-# part2 = rearrange instructions to get maximum distance
-# loop furthest chars each time?
-# no, it is an optimalization problem
-# check for identical chars
-
 done:
     mv a0, s0
     call print_u64 # print total_distance part 1
@@ -500,9 +292,3 @@ done:
   .bss
   .balign 8
 best_scores:  .skip 4096 # best scores per total_index, best_scores
-  .bss
-  .balign 8
-waypoint_values:  .skip 1003 # waypoint_index on total_index, waypoint_value
-  .bss
-  .balign 8
-waypoint_completed:  .skip 1003 # waypoint_index on total_index, waypoint_completed (count 6 is done)
