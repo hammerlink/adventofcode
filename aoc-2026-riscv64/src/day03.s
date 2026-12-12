@@ -88,7 +88,7 @@ count_angled_rasters:
     j 21f
 
 2: # iterate x
-    addi s2, s2, 1 # FIXME: must happen after check
+    addi s2, s2, 1
     bgeu s2, s4, 1b
 21:
     GET_VALUE s2, s3
