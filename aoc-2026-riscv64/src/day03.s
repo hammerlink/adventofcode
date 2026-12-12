@@ -29,6 +29,16 @@ _start:
     call done
 
 part_1:
+    addi sp, sp, -16
+    sd ra, 0(sp)
+    la a0, count_rasters
+    call iterate_values
+    ld ra, 0(sp)
+    addi sp, sp, 16
+    ret
+
+# a0 = callback
+iterate_values:
     addi sp, sp, -64
     sd ra, 0(sp)
     sd s2, 8(sp) # x
@@ -45,6 +55,8 @@ part_1:
     addi s5, s5, 1
     sd s6, 40(sp)
     li s6, 0
+    sd s7, 48(sp)
+    mv s7, a0
 
     # iterate over all possible start positions
     # loop height
@@ -56,7 +68,7 @@ part_1:
 
     mv a0, s2
     mv a1, s3
-    call count_rasters
+    jalr ra, 0(s7) # execute callback
     add s6, s6, a0
 
     # loop width
@@ -76,6 +88,7 @@ x_bump:
     ld s4, 24(sp)
     ld s5, 32(sp)
     ld s6, 40(sp)
+    ld s7, 48(sp)
     addi sp, sp, 64
     ret
 
