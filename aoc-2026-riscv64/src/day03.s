@@ -23,12 +23,127 @@ _start:
     ld    a0, 16(sp)                  # argv[1] = input path
     call  read_file                   # a0 = buf, a1 = len
     call parse_input_map
+    call part_1
+    call print_u64
 
-    add   t3, a0, a1                  # end pointer
-    li    s0, 0                       # total
-    li    s1, 0                       # current number
-    li    t2, 10
     call done
+
+part_1:
+    addi sp, sp, -64
+    sd ra, 0(sp)
+    sd s2, 8(sp) # x
+    li s2, 0
+    sd s3, 16(sp) # y
+    li s3, 0
+    sd s4, 24(sp) # length x
+    la t0, max_x
+    lbu s4, 0(t0)
+    addi s4, s4, 1
+    sd s5, 32(sp) # length y
+    la t0, max_y
+    lbu s5, 0(t0)
+    addi s5, s5, 1
+    sd s6, 40(sp)
+    li s6, 0
+
+    # iterate over all possible start positions
+    # loop height
+1:
+    mv a0, s2
+    mv a1, s3
+    call get_map_value # check current position
+    beqz a0, y_bump
+
+    mv a0, s2
+    mv a1, s3
+    call count_rasters
+    add s6, s6, a0
+
+    # loop width
+y_bump:
+    addi s3, s3, 1
+    bltu s3, s5, 1b
+    li s3, 0
+
+x_bump:
+    addi s2, s2, 1
+    bltu s2, s4, 1b
+
+    mv a0, s6
+    ld ra, 0(sp)
+    ld s2, 8(sp)
+    ld s3, 16(sp)
+    ld s4, 24(sp)
+    ld s5, 32(sp)
+    ld s6, 40(sp)
+    addi sp, sp, 64
+    ret
+
+# a0 = x, a1 = y, returns valid rasters
+count_rasters:
+    addi sp, sp, -64
+    sd ra, 0(sp)
+    sd s2, 8(sp) # x
+    mv s2, a0
+    sd s3, 16(sp) # y
+    mv s3, a1
+    sd s4, 24(sp) # length x
+    la t0, max_x
+    lbu s4, 0(t0)
+    addi s4, s4, 1
+    sd s5, 32(sp) # length y
+    la t0, max_y
+    lbu s5, 0(t0)
+    addi s5, s5, 1
+    sd s6, 40(sp)
+    li s6, 0
+    sd s7, 48(sp)
+    mv s7, a0 # original x
+    sd s8, 56(sp)
+    mv s8, a1 # original y
+
+.macro GET_VALUE
+    mv a0, s2
+    mv a1, s3
+    call get_map_value
+.endm
+
+1: # iterate x
+    addi s2, s2, 1
+    bgeu s2, s4, 3f # end
+    mv s3, s8 # reset y
+    GET_VALUE
+    beqz a0, 1b # continue
+
+2: # iterate y
+    addi s3, s3, 1
+    bgeu s3, s5, 1b
+    GET_VALUE
+    beqz a0, 2b
+    mv a0, s7
+    mv a1, s3
+    call get_map_value
+    beqz a0, 2b
+    # check length
+    sub t0, s2, s7
+    sub t1, s3, s8
+    bne t0, t1, 2b
+    # add valid raster
+    addi s6, s6, 1
+    j 2b
+
+3: # done
+    mv a0, s6
+    ld ra, 0(sp)
+    ld s2, 8(sp)
+    ld s3, 16(sp)
+    ld s4, 24(sp)
+    ld s5, 32(sp)
+    ld s6, 40(sp)
+    ld s7, 48(sp)
+    ld s8, 56(sp)
+    addi sp, sp, 64
+    ret
 
 # a0 = buf, a1 = len
 parse_input_map:
@@ -66,9 +181,9 @@ parse_input_map:
     mv a1, s5
     mv a2, t2
     call set_map_value
+    addi s5, s5, 1 # y++
 2:
     addi s1, s1, 1
-    addi s5, s5, 1 # y++
     bltu s1, s3, 1b
 
     ld ra, 0(sp)
@@ -133,7 +248,5 @@ set_map_value:
     ret
 
 done:
-    add   a0, s0, s1                  # flush last number
-    call  print_u64
     li    a0, 0
     call  exit
