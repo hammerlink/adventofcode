@@ -18,7 +18,7 @@ This day was mainly about getting to know the very basics of working with assemb
 
 ### registers
 
-The registers, yeah these were quite the challenge here, specifically the `t#` registers. I learned the hard way that these registers are not retained by convention. Each function call can freely use them and leave them as they desire. This caused really weird bugs and took me a long time to figure out. Using `s#` registers is easier, each function is meant to restore these registers to the original state before it's return. So you can safely use these registers throughout the lifetime of your function, I just have to remember to correctly restore them afterwards.
+The registers, yeah these were quite the challenge here, specifically the `t#` registers. I learned the hard way that these registers are not retained by convention. Each function call can freely use them and leave them as they desire. This caused really weird bugs and took me a long time to figure out. Using `s#` registers is easier, each function is meant to restore these registers to the original state before it return returns can safely use these registers throughout the lifetime of your function, I just have to remember to correctly restore them afterwards.
 
 ### jump around
 
@@ -36,12 +36,19 @@ His points:
 
 ## Day 2
 
-Taking up the feedback of day 1. It is really an improvement to be using functions, it allows much easier code. Spent quite some time experimenting with it and seeing what works for me. Part 1 was quite the walk in the park, it left me with quite some confidence. But then came part 2... Oh boy this door slammed me multiple times in the face. I think it took me about 8 hours to get it done. I noticed that when I am writing in assembly it is a lot harder to think about the algorithm that is needed to complete the exercise. What's more, because everything you write in assembly is much more vulnerable to small errors you spent a lot time debugging each function. A lot of time got wasted on this exercise. I really missed unit tests, LSP features etc. It made me think of the meme `Am I testing this code, or is this code testing me`. I really understood why the c language was invented. Though through persistence I got through it. The thing that saved me in the end was writing down the logic in pseudo code in comments and then implementing it in assembly. My implementation was also not really pure, as I might have missed the solution because of incorrect optimalizations. But hey it worked out, seeing the second star really made me happy here.
+Taking up the feedback of day 1. It is really an improvement to be using functions, it makes the code much easier. Spent quite some time experimenting with it and seeing what works for me. Part 1 was quite the walk in the park, it left me with quite some confidence. But then came part 2... Oh boy this door slammed in my face multiple times. I think it took me about 8 hours to get it done. I noticed that when I am writing in assembly it is a lot harder to think about the algorithm that is needed to complete the exercise. What's more, because everything you write in assembly is much more vulnerable to small errors you spend a lot time debugging each function. A lot of time got wasted on this exercise. I really missed unit tests, LSP features etc. It made me think of the meme `Am I testing this code, or is this code testing me`. I really understood why the C language was invented. Though through persistence I got through it. The thing that saved me in the end was writing down the logic in pseudo code in comments and then implementing it in assembly. My implementation was also not really pure, as I might have missed the solution because of incorrect optimizations. But hey it worked out, seeing the second star really made me happy here.
 
-In hindsight it was a really good training. My gdb skills improved drastically. I am now capable of printing memory with things like `x/5ub &ic`. That is printing the first 5 bytes on the `ic` label in unsigned byte format. I also tweaked my gdb layout so that I can easily see the registers that I am working with. Though the thing that I perhaps miss the most is just being capable of doing a simple `console.log`. Most of the times this allows for easy debugging, I am really missing that convenience. I know it is possible through `print_str` and using labeled memory. But is quite the hassle in comparison to `console.log`, using `gdb` feels easier to be fair.
+In hindsight it was a really good training. My gdb skills improved drastically. I am now capable of printing memory with things like `x/5ub &ic`. That is printing the first 5 bytes on the `ic` label in unsigned byte format. I also tweaked my gdb layout so that I can easily see the registers that I am working with. Though the thing that I perhaps miss the most is just being capable of doing a simple `console.log`. Most of the time this allows for easy debugging, I am really missing that convenience. I know it is possible through `print_str` and using labeled memory. But it is quite the hassle in comparison to `console.log`, using `gdb` feels easier to be fair.
 
 ### feedback
 
 - write your logic beforehand in comments
-- the logic error, I succeeded the part 2 with a bit of luck
+- the logic error, (skipping paths that are smaller then the current best, losing potential improvements), I succeeded the part 2 with a bit of luck
 - some other minor issues
+
+## Day 3
+
+Day 3 was a challenge that didn't require a lot of code, just correct calculations. It went a lot smoother than day 2.
+A colleague of mine mentioned that you can use macros. I tried using them during this challenge, though to be fair, I used them in a bad way.
+But I do see the potential they bring, and I can see myself using more macros in the coming days.
+I also tried out function pointers, callbacks basically. It was surprisingly simple; I'm getting used to the ra register. In general it felt like a good day, and I can feel myself improving. Perhaps I will need to build some sort of default map library, like I did in previous editions.
