@@ -1,4 +1,4 @@
-import {ParameterOpCode, ProgramEngine} from "../engine/program.engine";
+import { ParameterOpCode, ProgramEngine } from '../engine/program.engine.ts';
 import parseParameterOpCode = ProgramEngine.parseParameterOpCode;
 
 export class ProgramManager {
@@ -8,7 +8,7 @@ export class ProgramManager {
     executingFunction: (opCode: ParameterOpCode, ...args: any[]) => Promise<any>;
 
     intCodeFunctions: {
-        [opCode: string]: { execution: (opCode: ParameterOpCode, ...args: any[]) => Promise<any>, steps: number }
+        [opCode: string]: { execution: (opCode: ParameterOpCode, ...args: any[]) => Promise<any>; steps: number };
     } = {};
     getInput: () => Promise<number>;
     writeOutput: (output: number) => void;
@@ -20,15 +20,15 @@ export class ProgramManager {
 
     constructor(intCodes?: number[]) {
         if (intCodes) this.intCodes = JSON.parse(JSON.stringify(intCodes));
-        this.intCodeFunctions['1'] = {execution: this.executeOpCode1, steps: 4};
-        this.intCodeFunctions['2'] = {execution: this.executeOpCode2, steps: 4};
-        this.intCodeFunctions['3'] = {execution: this.executeOpCode3, steps: 2};
-        this.intCodeFunctions['4'] = {execution: this.executeOpCode4, steps: 2};
-        this.intCodeFunctions['5'] = {execution: this.executeOpCode5, steps: 3};
-        this.intCodeFunctions['6'] = {execution: this.executeOpCode6, steps: 3};
-        this.intCodeFunctions['7'] = {execution: this.executeOpCode7, steps: 4};
-        this.intCodeFunctions['8'] = {execution: this.executeOpCode8, steps: 4};
-        this.intCodeFunctions['9'] = {execution: this.executeOpCode9, steps: 2};
+        this.intCodeFunctions['1'] = { execution: this.executeOpCode1, steps: 4 };
+        this.intCodeFunctions['2'] = { execution: this.executeOpCode2, steps: 4 };
+        this.intCodeFunctions['3'] = { execution: this.executeOpCode3, steps: 2 };
+        this.intCodeFunctions['4'] = { execution: this.executeOpCode4, steps: 2 };
+        this.intCodeFunctions['5'] = { execution: this.executeOpCode5, steps: 3 };
+        this.intCodeFunctions['6'] = { execution: this.executeOpCode6, steps: 3 };
+        this.intCodeFunctions['7'] = { execution: this.executeOpCode7, steps: 4 };
+        this.intCodeFunctions['8'] = { execution: this.executeOpCode8, steps: 4 };
+        this.intCodeFunctions['9'] = { execution: this.executeOpCode9, steps: 2 };
         this.intCodeFunctions['99'] = null;
     }
 
@@ -40,7 +40,10 @@ export class ProgramManager {
             const currentExecution = this.getIntCode(this.currentIndex);
             const parameterOpCode = parseParameterOpCode(currentExecution);
             const intCodeFunction = this.intCodeFunctions['' + parameterOpCode.opCode];
-            if (intCodeFunction === undefined) throw new Error(`something went wrong, index: ${this.currentIndex} currentExecution: ${currentExecution}`);
+            if (intCodeFunction === undefined)
+                throw new Error(
+                    `something went wrong, index: ${this.currentIndex} currentExecution: ${currentExecution}`,
+                );
             if (intCodeFunction === null) break;
             const currentStepIndex = this.currentIndex;
             this.executingFunction = intCodeFunction.execution; // make sure the class scope is used

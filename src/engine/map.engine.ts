@@ -111,7 +111,6 @@ export namespace MapEngine {
         printIndex = false,
         spaces = true,
     ) {
-        const maxLength = `${map.maxY}`.length;
         for (let y = map.minY; y <= map.maxY; y++) {
             let line = `${printIndex ? y + ' ' : ''}`;
             for (let x = map.minX; x <= map.maxX; x++)
