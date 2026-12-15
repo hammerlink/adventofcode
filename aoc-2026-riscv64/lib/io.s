@@ -11,9 +11,11 @@
 
     .bss
     .balign 8
+    .globl input_buf_len
+input_buf_len:  .skip 8
     .globl input_buf
-input_buf:  .skip BUF_SIZE
-numbuf:     .skip 32
+input_buf:      .skip BUF_SIZE
+numbuf:         .skip 32
 
     .text
 
@@ -45,6 +47,9 @@ read_file:
 2:  mv    a0, s0
     li    a7, SYS_close
     ecall
+    # store input_buf_len globally
+    la    t0, input_buf_len
+    sd    s1, 0(t0)
     la    a0, input_buf
     mv    a1, s1
     ld    s0, 0(sp)
@@ -95,3 +100,23 @@ print_str:
     ecall
     ret
 
+    .section .rodata
+newline: .byte '\n'
+
+    .text
+# print_strln(a0 = ptr, a1 = len) — write bytes + '\n' to stdout
+# clobbers a0–a2, a7
+    .globl print_strln
+print_strln:
+    mv    a2, a1          # len
+    mv    a1, a0          # ptr
+    li    a0, 1           # stdout
+    li    a7, SYS_write
+    ecall
+
+    li    a0, 1           # a0 now holds the result of the first write → set again
+    la    a1, newline
+    li    a2, 1
+    li    a7, SYS_write
+    ecall
+    ret
