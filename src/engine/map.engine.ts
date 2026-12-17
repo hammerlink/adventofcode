@@ -34,6 +34,14 @@ export interface BasicMap3D<T> {
     };
 }
 
+export enum Direction {
+    LEFT,
+    UP,
+    RIGHT,
+    DOWN,
+}
+
+// deno-lint-ignore no-namespace
 export namespace MapEngine {
     export function newMap<T>(startX: number = 0, startY: number = 0): BasicMap<T> {
         return {
@@ -144,6 +152,15 @@ export namespace MapEngine {
         return index;
     }
 
+    export function getAdjacentDirectionsPoints<T>(map: BasicMap<T>, x: number, y: number): MapLocation<T>[] {
+        return [
+            getPoint(map, x - 1, y), // LEFT
+            getPoint(map, x, y - 1), // UP
+            getPoint(map, x, y + 1), // DOWN
+            getPoint(map, x + 1, y), // RIGHT
+        ];
+    }
+
     export function getAdjacentPoints<T>(map: BasicMap<T>, x: number, y: number): MapLocation<T>[] {
         return [
             getPoint(map, x - 1, y - 1),
@@ -224,5 +241,9 @@ export namespace MapEngine {
             }
         }
         return copy;
+    }
+
+    export function isInBounds<T>(map: BasicMap<T>, x: number, y: number): boolean {
+        return x >= map.minX && x <= map.maxX && y >= map.minY && y <= map.maxY;
     }
 }
