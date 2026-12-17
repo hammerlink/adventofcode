@@ -23,18 +23,18 @@ function addInstruction(instruction: string) {
     INSTRUCTIONS.push({ instruction, index: 0 });
 }
 
-const BOOTSTRAP = [
-    `NOT A J`, // jump if there is a direct hole in front
-    `NOT B T`, // store has ground to temp
-    `OR T J`,
+const PROGRAM_PART_1 = [
+    `NOT B J`, // store has ground to temp
     `NOT C T`,
     `OR T J`,
     `AND D J`, // expect solid ground
+    `NOT A T`,
+    `OR T J`, // jump if there is a direct hole in front
     `WALK`,
 ];
 
-async function runSpringDroid() {
-    BOOTSTRAP.forEach((i) => addInstruction(i));
+async function runSpringDroid(commands: string[]) {
+    commands.forEach((i) => addInstruction(i));
     const program = new ProgramManager(INT_CODE);
     program.getInput = async () => {
         if (!INSTRUCTIONS?.length) {
@@ -59,9 +59,30 @@ async function runSpringDroid() {
     await program.executeProgram();
 }
 
-runSpringDroid()
-    .then((_) => process.exit(0))
-    .catch((err) => {
-        console.log(`err`, err);
-        process.exit(1);
-    });
+await runSpringDroid(PROGRAM_PART_1).catch((err) => {
+    console.log(`err`, err);
+    process.exit(1);
+});
+
+// new problem, check if you can make the next jump after jumping
+// check if you can make an immediate jump after it twice
+const PROGRAM_PART_2 = [
+    // check first jump
+    `NOT B J`,
+    `NOT C T`,
+    `OR T J`, // J = no ground in b or c
+    // has landing spot
+    `AND D J`, // J = D & (!B || !C)
+    // check next jump, has holes in front & solid ground for immediate jump?
+    // IF !E AND !H => no ground to land, do not jump
+    `NOT E T`, // T = !E
+    `AND H J`,
+    // jump if has direct hole
+    `NOT A T`,
+    `OR T J`, // jump if there is a direct hole in front
+    `RUN`,
+];
+await runSpringDroid(PROGRAM_PART_2).catch((err) => {
+    console.log(`err`, err);
+    process.exit(1);
+});
