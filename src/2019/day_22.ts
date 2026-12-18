@@ -1,78 +1,117 @@
-import { assert } from '@std/assert';
+import { assertEquals } from '@std/assert';
 import fs from 'node:fs';
 
-interface Card {
-    value: number;
+export enum ShuffleType {
+    Reverse,
+    Cut,
+    Increment,
 }
 
-function dealNewStack(input: Card[]): Card[] {
-    return input.reverse();
+export interface ShuffleCommand {
+    type: ShuffleType;
+    amount?: bigint;
 }
 
-function cutStack(input: Card[], amount: number): Card[] {
-    if (amount === 0) return input;
-    return input.splice(amount).concat(input);
-}
+const INPUT_PATH = new URL('../data/day_22.input', import.meta.url);
+export const SHUFFLE_COMMANDS = fs
+    .readFileSync(INPUT_PATH)
+    .toString()
+    .split('\n')
+    .map((x) => parseLine(x))
+    .filter((x) => !!x);
 
-function dealIncremented(input: Card[], increment: number): Card[] {
-    const output: Card[] = [];
-    const length = input.length;
-    let index = 0;
-    while (input.length) {
-        output[index] = input.shift();
-        index += increment;
-        if (index >= length) {
-            index = index % length;
+function shuffle(deckSize: bigint, iterations: number, index: bigint, commands = SHUFFLE_COMMANDS): bigint {
+    for (let i = 0; i < iterations; i++) {
+        for (const command of commands) {
+            index = applyShuffleIndex(index, command, deckSize);
         }
     }
-    return output;
+    return index;
 }
 
-function newDeck(amount = 10007): Card[] {
-    return [...Array(amount).keys()].map((i) => ({ value: i }));
+function reverseShuffle(
+    deckSize: bigint,
+    iterations: number,
+    index: bigint,
+    commands = [...SHUFFLE_COMMANDS].reverse(),
+): bigint {
+    for (let i = 0; i < iterations; i++) {
+        for (const command of commands) {
+            index = applyRevShuffleIndex(index, command, deckSize);
+        }
+    }
+    return index;
 }
 
-function applyShuffleLine(deck: Card[], line: string): Card[] {
-    if (!line) return deck;
-    if (line === 'deal into new stack') return dealNewStack(deck);
+function part1(input: bigint, reverse = false, commands?: ShuffleCommand[]) {
+    return reverse ? reverseShuffle(10_007n, 1, input, commands) : shuffle(10_007n, 1, input, commands);
+}
+
+function applyShuffleIndex(currentIndex: bigint, shuffleCommand: ShuffleCommand, size: bigint): bigint {
+    switch (shuffleCommand.type) {
+        case ShuffleType.Reverse:
+            return size - 1n - currentIndex;
+        case ShuffleType.Cut:
+            return (currentIndex + size - shuffleCommand.amount!) % size;
+        default:
+            return (currentIndex * shuffleCommand.amount!) % size;
+    }
+}
+
+function applyRevShuffleIndex(currentIndex: bigint, shuffleCommand: ShuffleCommand, size: bigint): bigint {
+    switch (shuffleCommand.type) {
+        case ShuffleType.Reverse:
+            return size - 1n - currentIndex;
+        case ShuffleType.Cut:
+            return (currentIndex + size + shuffleCommand.amount!) % size;
+        default:
+            for (let i = 0n; true; i++) {
+                const result = i * size + currentIndex;
+                if (result % shuffleCommand.amount! === 0n) {
+                    return result / shuffleCommand.amount!;
+                }
+            }
+    }
+}
+
+function parseLine(line: string): ShuffleCommand | null {
+    if (!line) return null;
+    if (line === 'deal into new stack') return { type: ShuffleType.Reverse };
     if (line.startsWith('cut')) {
-        const amount = parseInt(line.split(' ')[1]);
-        return cutStack(deck, amount);
+        const amount = BigInt(parseInt(line.split(' ')[1]));
+        return { type: ShuffleType.Cut, amount };
     }
-    assert(line.indexOf('increment') > -1, `should be increment :${line}`);
-    const increment = parseInt(line.split('increment ')[1]);
-    return dealIncremented(deck, increment);
+    const amount = BigInt(parseInt(line.split('increment ')[1]));
+    return { type: ShuffleType.Increment, amount };
 }
 
-function part1(inputPath: URL) {
-    const shuffleLines = fs.readFileSync(inputPath).toString().split('\n');
-    let deck = newDeck(10007);
-    for (let i = 0; i < shuffleLines.length; i++) {
-        deck = applyShuffleLine(deck, shuffleLines[i]);
+function shuffleType(input: ShuffleType): string {
+    switch (input) {
+        case ShuffleType.Reverse:
+            return 'Reverse';
+        case ShuffleType.Cut:
+            return 'Cut';
+        default:
+            return 'Increment';
     }
-
-    return deck.findIndex((x) => x.value === 2019);
+}
+function commandStr(command: ShuffleCommand): string {
+    return `${shuffleType(command.type)}: ${Number(command.amount)}`;
+}
+// detect where it fails
+for (let i = 0; i < SHUFFLE_COMMANDS.length; i++) {
+    const slice = SHUFFLE_COMMANDS.slice(0, i + 1);
+    const result = part1(2019n, false, slice);
+    const reverse = part1(result, true, [...slice].reverse());
+    assertEquals(reverse, 2019n, `failure@${i}, ${result}, ${reverse}, ${commandStr(slice.at(-1))}`);
 }
 
-function print(deck: Card[]) {
-    console.log(deck.map((x) => x.value).join(','));
-}
+assertEquals(6794n, part1(2019n));
+assertEquals(2019n, part1(6794n, true));
+const DECK_SIZE = 119_315_717_514_047n;
+const ITERATIONS = 101_741_582_076_661;
+// part 2
+console.log(reverseShuffle(DECK_SIZE, ITERATIONS, 2020n));
 
-let example = newDeck(10);
-example = dealIncremented(example, 7);
-example = dealNewStack(example);
-example = dealNewStack(example);
-print(example);
-example = newDeck(10);
-example = cutStack(example, 6);
-example = dealIncremented(example, 7);
-example = dealNewStack(example);
-print(example);
-example = newDeck(10);
-example = dealIncremented(example, 7);
-example = dealIncremented(example, 9);
-example = cutStack(example, -2);
-print(example);
-
-const inputPath = new URL('../data/day_22.input', import.meta.url);
-console.log(part1(inputPath));
+// current state reverse is possible now, but it is not feasible to solve like this
+// it takes about 1 sec for 1_000_000
