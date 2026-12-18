@@ -29,24 +29,6 @@ function shuffle(deckSize: bigint, iterations: number, index: bigint, commands =
     return index;
 }
 
-function reverseShuffle(
-    deckSize: bigint,
-    iterations: number,
-    index: bigint,
-    commands = [...SHUFFLE_COMMANDS].reverse(),
-): bigint {
-    for (let i = 0; i < iterations; i++) {
-        for (const command of commands) {
-            index = applyRevShuffleIndex(index, command, deckSize);
-        }
-    }
-    return index;
-}
-
-function part1(input: bigint, reverse = false, commands?: ShuffleCommand[]) {
-    return reverse ? reverseShuffle(10_007n, 1, input, commands) : shuffle(10_007n, 1, input, commands);
-}
-
 function applyShuffleIndex(currentIndex: bigint, shuffleCommand: ShuffleCommand, size: bigint): bigint {
     switch (shuffleCommand.type) {
         case ShuffleType.Reverse:
@@ -57,23 +39,6 @@ function applyShuffleIndex(currentIndex: bigint, shuffleCommand: ShuffleCommand,
             return (currentIndex * shuffleCommand.amount!) % size;
     }
 }
-
-function applyRevShuffleIndex(currentIndex: bigint, shuffleCommand: ShuffleCommand, size: bigint): bigint {
-    switch (shuffleCommand.type) {
-        case ShuffleType.Reverse:
-            return size - 1n - currentIndex;
-        case ShuffleType.Cut:
-            return (currentIndex + size + shuffleCommand.amount!) % size;
-        default:
-            for (let i = 0n; true; i++) {
-                const result = i * size + currentIndex;
-                if (result % shuffleCommand.amount! === 0n) {
-                    return result / shuffleCommand.amount!;
-                }
-            }
-    }
-}
-
 function parseLine(line: string): ShuffleCommand | null {
     if (!line) return null;
     if (line === 'deal into new stack') return { type: ShuffleType.Reverse };
@@ -85,33 +50,89 @@ function parseLine(line: string): ShuffleCommand | null {
     return { type: ShuffleType.Increment, amount };
 }
 
-function shuffleType(input: ShuffleType): string {
-    switch (input) {
+// To use with f(x) =  a * x + b
+type FnParams = { a: bigint; b: bigint };
+
+function getFnParams(command: ShuffleCommand): FnParams {
+    switch (command.type) {
         case ShuffleType.Reverse:
-            return 'Reverse';
+            return { a: -1n, b: -1n };
         case ShuffleType.Cut:
-            return 'Cut';
-        default:
-            return 'Increment';
+            return { a: 1n, b: -command.amount! };
+        case ShuffleType.Increment:
+            return { a: command.amount!, b: 0n };
     }
 }
-function commandStr(command: ShuffleCommand): string {
-    return `${shuffleType(command.type)}: ${Number(command.amount)}`;
-}
-// detect where it fails
-for (let i = 0; i < SHUFFLE_COMMANDS.length; i++) {
-    const slice = SHUFFLE_COMMANDS.slice(0, i + 1);
-    const result = part1(2019n, false, slice);
-    const reverse = part1(result, true, [...slice].reverse());
-    assertEquals(reverse, 2019n, `failure@${i}, ${result}, ${reverse}, ${commandStr(slice.at(-1))}`);
+
+function mergeFnParams(previous: FnParams, current: FnParams): FnParams {
+    return { a: current.a * previous.a, b: current.b + previous.b * current.a };
 }
 
-assertEquals(6794n, part1(2019n));
-assertEquals(2019n, part1(6794n, true));
+function modFnParams({ a, b }: FnParams, size: bigint): FnParams {
+    return { a: a % size, b: b % size };
+}
+
+function parseSequence(commands: ShuffleCommand[]): FnParams {
+    let current = getFnParams(commands[0]);
+    for (let i = 1; i < commands.length; i++) {
+        current = mergeFnParams(current, getFnParams(commands[i]));
+    }
+    return current;
+}
+
+function getResult(input: bigint, size: bigint, { a, b }: FnParams) {
+    return (((a * input + b) % size) + size) % size;
+}
+
+const mod = (x: bigint, m: bigint) => ((x % m) + m) % m;
+function repeatSequenceParams(input: FnParams, size: bigint, repetitions: bigint): FnParams {
+    let result: FnParams = { a: 1n, b: 0n }; // identity: applied 0 times
+    let base: FnParams = { a: mod(input.a, size), b: mod(input.b, size) }; // f^(2^k)
+    let n = repetitions;
+    while (n > 0n) {
+        if (n & 1n) result = modFnParams(mergeFnParams(result, base), size);
+        base = modFnParams(mergeFnParams(base, base), size);
+        n >>= 1n;
+    }
+    return result;
+}
+function modInverse(y: bigint, m: bigint): bigint {
+    let [oldR, r] = [mod(y, m), m];
+    let [oldS, s] = [1n, 0n];
+    while (r !== 0n) {
+        const q = oldR / r; // integer division is exactly what we want here
+        [oldR, r] = [r, oldR - q * r];
+        [oldS, s] = [s, oldS - q * s];
+    }
+    if (oldR !== 1n) throw new Error(`${y} has no inverse mod ${m}`);
+    return mod(oldS, m);
+}
+
+function shuffleWithParams(index: bigint, size: bigint, iterations: number, baseParams: FnParams) {
+    const params = repeatSequenceParams(baseParams, size, BigInt(iterations));
+    if (iterations == 66) {
+        assertEquals(params.a, 6016n); // 7538
+    }
+    console.log(params);
+    return getResult(index, size, params);
+}
+
+const COMMAND_PARAMS = parseSequence(SHUFFLE_COMMANDS);
 const DECK_SIZE = 119_315_717_514_047n;
 const ITERATIONS = 101_741_582_076_661;
-// part 2
-console.log(reverseShuffle(DECK_SIZE, ITERATIONS, 2020n));
+function reverseCalculate(endIndex: bigint, repetitions: number, size: bigint) {
+    const { a, b } = repeatSequenceParams(COMMAND_PARAMS, size, BigInt(repetitions));
+    // f(x) = a·x + b   =>   x = a^-1 · (f(x) − b)   (mod size)
+    const shifted = mod(endIndex - b, size);
+    return mod(shifted * modInverse(a, size), size);
+}
 
-// current state reverse is possible now, but it is not feasible to solve like this
-// it takes about 1 sec for 1_000_000
+// part 1
+assertEquals(6794n, shuffleWithParams(2019n, 10_007n, 1, COMMAND_PARAMS));
+// Validate part 2
+assertEquals(2019n, reverseCalculate(6794n, 1, 10_007n));
+assertEquals(5344n, shuffle(10_007n, 66, 2019n));
+assertEquals(5344n, shuffleWithParams(2019n, 10_007n, 66, COMMAND_PARAMS));
+
+// Part 2
+console.log(reverseCalculate(2020n, ITERATIONS, DECK_SIZE));
