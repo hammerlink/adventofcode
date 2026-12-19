@@ -1,4 +1,3 @@
-// deno-lint-ignore-file require-await
 import fs from 'node:fs';
 import { ProgramManager } from '../manager/program.manager.ts';
 import { assert, assertEquals } from '@std/assert';
@@ -15,13 +14,49 @@ let part1Cb: (value: number) => void;
 const part1$ = new Promise((res) => (part1Cb = res));
 
 const NETWORK: NIC[] = [];
+
+let currentNatPacket: Packet | undefined;
+let previousSent: Packet | undefined;
+let isNatActive = false;
+function sendNatPacket(packet: Packet) {
+    currentNatPacket = packet;
+    if (!isNatActive) sendOnIdle();
+}
+function isNetworkIdle() {
+    for (const nic of NETWORK) {
+        if (!nic.isIdle()) return false;
+    }
+    return true;
+}
+async function sendOnIdle() {
+    isNatActive = true;
+    // await all idle
+    while (!isNetworkIdle()) {
+        console.log('awaiting idle network');
+        await new Promise((res) => setTimeout(res, 1));
+        console.log('re checking idle network');
+    }
+    console.log(`NAT sending 0 ${currentNatPacket}`);
+    currentNatPacket.to = 0;
+    if (previousSent?.y === currentNatPacket.y) {
+        console.log('part 2', currentNatPacket.y);
+        process.exit(0);
+    }
+    previousSent = currentNatPacket;
+
+    NETWORK[0].receivePacket(currentNatPacket);
+    currentNatPacket = undefined;
+    isNatActive = false;
+}
+
 class NIC {
     networkAddress: number;
     hasSentNetworkAddress = false;
     program: ProgramManager;
     inputBuffer: number[] = [];
     outputBuffer: number[] = [];
-    // public inputResolve$?: (value: unknown) => void;
+    isProcessing = false;
+    inputCb?: (value: undefined) => void;
 
     constructor(networkAddress: number) {
         this.networkAddress = networkAddress;
@@ -33,8 +68,13 @@ class NIC {
             }
             if (this.inputBuffer.length) {
                 const value = this.inputBuffer.shift();
-                this.log(`input ${value}`);
+                if (!this.inputBuffer.length) this.isProcessing = true;
+                // this.log(`input ${value}`);
                 return value;
+            }
+            await new Promise((res) => setTimeout(res, 10));
+            if (this.isProcessing || this.outputBuffer.length) {
+                this.isProcessing = false;
             }
             return -1; // no input buffer
         };
@@ -43,6 +83,10 @@ class NIC {
             this.handleOutputPackets();
         };
         this.program.executeProgram();
+    }
+
+    isIdle() {
+        return !this.outputBuffer.length && !this.inputBuffer.length && !this.isProcessing;
     }
 
     handleOutputPackets() {
@@ -56,17 +100,18 @@ class NIC {
         };
         this.log(`sending ${JSON.stringify(packet)}`);
         if (packet.to === 255) {
-            console.log(JSON.stringify(packet));
+            sendNatPacket(packet);
             return part1Cb?.(packet.y);
         }
-        const target = NETWORK[packet.to];
-        target.receivePacket(packet);
+        assert(!!NETWORK[packet.to], `couldn't find target for ${packet}`);
+        NETWORK[packet.to].receivePacket(packet);
     }
 
     receivePacket(packet: Packet) {
         assertEquals(packet.to, this.networkAddress, `uncorrect network address in package`);
         this.inputBuffer.push(packet.x);
         this.inputBuffer.push(packet.y);
+        this.inputCb?.(undefined);
     }
 
     log(message: string) {
@@ -79,5 +124,4 @@ class NIC {
 // Fill network
 Array.from({ length: 50 }).forEach((_, i) => NETWORK.push(new NIC(i)));
 console.log(await part1$);
-process.exit(0);
 // 71153, too high
