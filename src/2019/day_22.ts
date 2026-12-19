@@ -96,18 +96,50 @@ function repeatSequenceParams(input: FnParams, size: bigint, repetitions: bigint
     }
     return result;
 }
-function modInverse(y: bigint, m: bigint): bigint {
-    let [oldR, r] = [mod(y, m), m];
-    let [oldS, s] = [1n, 0n];
-    while (r !== 0n) {
-        const q = oldR / r; // integer division is exactly what we want here
-        [oldR, r] = [r, oldR - q * r];
-        [oldS, s] = [s, oldS - q * s];
-    }
-    if (oldR !== 1n) throw new Error(`${y} has no inverse mod ${m}`);
-    return mod(oldS, m);
-}
+/**
+ * Finds the modular inverse of value: the number z with
+ * value · z ≡ 1 (mod modulus).
+ * Uses the extended Euclidean algorithm.
+ */
+function modInverse(value: bigint, modulus: bigint): bigint {
+    // Every row keeps this promise:
+    //   remainder ≡ coefficient · value   (mod modulus)
+    // Two rows that are trivially true to start with:
+    //   modulus ≡ 0 · value   and   value ≡ 1 · value
+    let previousRemainder = modulus;
+    let previousCoefficient = 0n;
+    let remainder = ((value % modulus) + modulus) % modulus; // value moved onto the clock
+    let coefficient = 1n;
 
+    // Euclid's gcd algorithm: keep replacing the bigger remainder
+    // by what is left over after dividing, until nothing is left.
+    while (remainder !== 0n) {
+        // How many times the current remainder fits into the previous one.
+        // Plain integer division is correct HERE: no mod is involved.
+        const quotient = previousRemainder / remainder;
+
+        // Next row = previous row − quotient × current row.
+        // Doing the same to both columns keeps the promise true.
+        const nextRemainder = previousRemainder - quotient * remainder;
+        const nextCoefficient = previousCoefficient - quotient * coefficient;
+
+        previousRemainder = remainder;
+        previousCoefficient = coefficient;
+        remainder = nextRemainder;
+        coefficient = nextCoefficient;
+    }
+
+    // The last non-zero remainder is gcd(value, modulus).
+    // If it isn't 1, two positions collide and nothing can undo the step.
+    const greatestCommonDivisor = previousRemainder;
+    if (greatestCommonDivisor !== 1n) {
+        throw new Error('no inverse: value and modulus share a factor');
+    }
+
+    // Now 1 ≡ previousCoefficient · value, so that coefficient is the inverse.
+    // It can be negative, so move it back onto the clock (0 … modulus − 1).
+    return ((previousCoefficient % modulus) + modulus) % modulus;
+}
 function shuffleWithParams(index: bigint, size: bigint, iterations: number, baseParams: FnParams) {
     const params = repeatSequenceParams(baseParams, size, BigInt(iterations));
     if (iterations == 66) {
