@@ -33,7 +33,7 @@ async function sendOnIdle() {
     // await all idle
     while (!isNetworkIdle()) {
         console.log('awaiting idle network');
-        await new Promise((res) => setTimeout(res, 1));
+        await new Promise((res) => setTimeout(res, 20));
         console.log('re checking idle network');
     }
     console.log(`NAT sending 0 ${currentNatPacket}`);
@@ -69,7 +69,6 @@ class NIC {
             if (this.inputBuffer.length) {
                 const value = this.inputBuffer.shift();
                 if (!this.inputBuffer.length) this.isProcessing = true;
-                // this.log(`input ${value}`);
                 return value;
             }
             await new Promise((res) => setTimeout(res, 10));

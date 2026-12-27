@@ -1,6 +1,9 @@
-export interface MapLocation<T> {
+export interface Location {
     x: number;
     y: number;
+}
+
+export interface MapLocation<T> extends Location {
     value: T;
 }
 

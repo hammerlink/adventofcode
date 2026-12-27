@@ -17,4 +17,4 @@ My solutions for [Advent of Code](https://adventofcode.com), collected over the 
 | 2023 | Rust       | 1–3  | ~10%        |
 | 2022 | Rust       | 1–17 | ~70%        |
 | 2020 | TypeScript | 1–25 | ✅ 100%     |
-| 2019 | TypeScript | 1–19 | ~75%        |
+| 2019 | TypeScript | 1–25 | ✅ 100%     |
